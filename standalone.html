@@ -1,0 +1,1203 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>WonderSnap v2 — Learn by touching the air</title>
+  <meta name="description" content="Hand-tracked 3D learning with 200,000 GPU particles. Vanilla JavaScript + WebGL2, no game engine.">
+  <meta name="theme-color" content="#05060d">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E✨%3C/text%3E%3C/svg%3E">
+  <style>
+:root{--bg:#05060d;--fg:#e8ecff;--mut:#9aa4d6;--line:#2b3270;--glass:#0b0e22cc;--acc:#7cf;--acc2:#c8f}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,"Segoe UI",Tahoma,sans-serif;overflow:hidden}
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+video{display:none}
+button,select{font:inherit;color:var(--fg)}
+button{background:var(--glass);border:1px solid var(--line);border-radius:10px;padding:6px 11px;font-size:12.5px;cursor:pointer;backdrop-filter:blur(8px);transition:.15s;white-space:nowrap}
+button:hover{border-color:var(--acc)}
+button.on{background:#3b46b8;border-color:#8fa0ff}
+button.pri{background:linear-gradient(90deg,#4a6cff,#8a4dff);border:0;font-weight:600}
+.ic{padding:6px 10px}
+#top,#chips,#fps,#hint,#actions,#part,#settings,#cam,#toast{position:fixed;z-index:2}
+#top{inset:10px 12px auto;display:flex;gap:8px;align-items:center}
+#top nav{display:flex;gap:6px;overflow-x:auto;max-width:68vw;padding-bottom:4px;scrollbar-width:thin;scrollbar-color:#3b46b8 transparent}
+#top nav::-webkit-scrollbar{height:5px}
+#top nav::-webkit-scrollbar-thumb{background:#3b46b8;border-radius:99px}
+.sp{flex:1}
+.logo{font-weight:800;font-size:18px;background:linear-gradient(90deg,var(--acc),var(--acc2));-webkit-background-clip:text;background-clip:text;color:transparent;margin-inline-end:4px;white-space:nowrap}
+#chips{top:58px;inset-inline-start:12px;display:flex;gap:6px}
+.chip{background:var(--glass);border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:12px;backdrop-filter:blur(8px)}
+#fps{top:58px;inset-inline-end:12px;font-size:12px;opacity:.6;direction:ltr}
+#hint{top:50%;left:50%;transform:translate(-50%,-50%);font-size:20px;opacity:.85;pointer-events:none;text-align:center;padding:0 20px}
+#actions{bottom:16px;left:50%;transform:translateX(-50%);display:flex;gap:8px}
+#cam{bottom:16px;inset-inline-start:14px;width:200px;height:150px;border-radius:12px;border:1px solid var(--line);background:#000;display:none}
+body.cam-on #cam{display:block}
+#part{bottom:70px;inset-inline-end:14px;width:min(340px,86vw);background:var(--glass);border:1px solid var(--line);border-radius:14px;padding:14px 16px;backdrop-filter:blur(10px);opacity:0;transform:translateY(10px);pointer-events:none;transition:.25s}
+#part.show{opacity:1;transform:none;pointer-events:auto}
+#part h3{margin:0 0 6px;color:#8fd0ff;font-size:17px}
+#part p{margin:0;line-height:1.7;font-size:14px;color:#dfe5ff}
+#pclose{position:absolute;inset-block-start:6px;inset-inline-end:6px;padding:2px 8px}
+#settings{top:96px;inset-inline-end:12px;width:min(280px,86vw);max-height:74vh;overflow-y:auto;background:var(--glass);border:1px solid var(--line);border-radius:14px;padding:14px;backdrop-filter:blur(10px);display:none;font-size:13px}
+#settings.show{display:block}
+#settings h4{margin:0 0 10px}
+#settings label{display:block;margin-bottom:10px}
+#settings select{width:100%;margin-top:4px;background:#141833;border:1px solid var(--line);border-radius:8px;padding:5px}
+#settings .row{display:flex;gap:8px;align-items:center}
+#settings ul{margin:8px 0 0;padding-inline-start:18px;line-height:1.9;color:var(--mut)}
+#cv-debug{display:none;margin:8px 0;padding:8px;border-radius:8px;background:#0a0d1f;border:1px solid #2b3270;font-family:monospace;font-size:11.5px;line-height:1.6;color:#9df;direction:ltr}
+#cv-debug.show{display:block}
+#toast{top:96px;left:50%;transform:translateX(-50%);background:#3b2230;border:1px solid #8a4060;border-radius:10px;padding:8px 14px;font-size:13px;display:none}
+#intro{position:fixed;inset:0;z-index:10;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 30%,#141a45e6,#05060df5);backdrop-filter:blur(6px);transition:opacity .5s}
+#intro.gone{opacity:0;pointer-events:none}
+.card{text-align:center;max-width:580px;padding:30px}
+h1{font-size:clamp(38px,8vw,64px);margin:0;letter-spacing:-1px;background:linear-gradient(90deg,var(--acc),var(--acc2));-webkit-background-clip:text;background-clip:text;color:transparent}
+h1 span{color:#a8b5ff;-webkit-text-fill-color:#a8b5ff;font-size:.55em;vertical-align:super}
+.tag{font-size:20px;margin:8px 0}
+.sub{color:var(--mut);line-height:1.7;margin:0 0 16px}
+.tech{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-bottom:22px}
+.tech i{font-style:normal;font-size:12px;border:1px solid var(--line);border-radius:999px;padding:3px 11px;color:var(--mut)}
+.cta{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.cta button{padding:11px 20px;font-size:15px}
+.note{font-size:12px;color:#6f79a8;margin-top:18px}
+#cur{position:fixed;z-index:3;width:22px;height:22px;margin:-11px;border-radius:50%;border:2px solid var(--acc);pointer-events:none;display:none;box-shadow:0 0 14px var(--acc)}
+@media(max-width:640px){#top{flex-wrap:wrap}#top nav{order:5;max-width:100%;width:100%}#cam{width:120px;height:90px}#actions{bottom:10px}#chips{top:102px}#fps{display:none}}
+
+</style>
+</head>
+<body>
+  <canvas id="gl"></canvas>
+  <video id="vid" playsinline muted></video>
+  <div id="cur"></div>
+  <noscript><p style="padding:30px">WonderSnap needs JavaScript and WebGL2.</p></noscript>
+
+  <header id="top">
+    <span class="logo">WonderSnap v2 ✨</span>
+    <nav id="btns"></nav>
+    <span class="sp"></span>
+    <button id="shot" class="ic" title="Screenshot">📸</button>
+    <button id="gear" class="ic" title="Settings">⚙️</button>
+    <button id="lang" class="ic">عربي</button>
+  </header>
+
+  <div id="chips">
+    <span id="gchip" class="chip"></span>
+    <span id="schip" class="chip"></span>
+  </div>
+  <div id="fps"></div>
+  <div id="hint" data-i="hint"></div>
+
+  <div id="actions">
+    <button id="b-snap" data-i="summon"></button>
+    <button id="b-fist" data-i="assemble"></button>
+    <button id="b-open" data-i="explode"></button>
+  </div>
+
+  <aside id="part">
+    <button id="pclose" class="ic">✕</button>
+    <h3 id="pname"></h3>
+    <p id="pdesc"></p>
+  </aside>
+
+  <aside id="settings">
+    <h4 data-i="settings"></h4>
+    <label>
+      <span data-i="quality"></span>
+      <select id="q">
+        <option value="auto">Auto</option>
+        <option value="60000">60K</option>
+        <option value="120000">120K</option>
+        <option value="200000">200K</option>
+      </select>
+    </label>
+    <label class="row"><input type="checkbox" id="voice" checked><span data-i="voice"></span></label>
+    <label class="row"><input type="checkbox" id="prev" checked><span data-i="preview"></span></label>
+    <label class="row"><input type="checkbox" id="telemetry"><span data-i="telemetry"></span></label>
+    <div id="cv-debug"></div>
+    <ul id="guide-body"></ul>
+  </aside>
+
+  <canvas id="cam" width="200" height="150"></canvas>
+  <div id="toast"></div>
+
+  <section id="intro">
+    <div class="card">
+      <h1>WonderSnap <span>v2</span></h1>
+      <p class="tag" data-i="tag"></p>
+      <p class="sub" data-i="sub"></p>
+      <div class="tech">
+        <i>WebGL2</i><i>Computer Vision</i><i>14 Models</i><i>200K particles</i><i>Vanilla JS</i><i>60 FPS</i>
+      </div>
+      <div class="cta">
+        <button id="go-cam" class="pri" data-i="cam"></button>
+        <button id="go-demo" data-i="demo"></button>
+      </div>
+      <p class="note" data-i="privacy"></p>
+    </div>
+  </section>
+
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/hands.js" crossorigin="anonymous"></script>
+  <script>
+"use strict";
+const $ = id => document.getElementById(id);
+const N = 200000, CAM = 4.8, FOV = Math.tan(25 * Math.PI / 180), TAU = Math.PI * 2;
+const rnd = Math.random, g = () => rnd() + rnd() + rnd() - 1.5;
+
+const MODELS = [
+  // 1) Eiffel Tower
+  {
+    name: 'برج إيفل',
+    spinPart: -1,
+    pulse: false,
+    parts: [
+      { n: 'الأرجل الأربعة', d: 'الأرجل الأربعة الضخمة بتشيل وزن البرج كله، وبتميل لجوه عشان توزع الحمل وتقاوم الرياح.', c: [1, .62, .25], dir: [0, -.5, 0] },
+      { n: 'الطابق الأول', d: 'الطابق الأول على ارتفاع حوالي ٥٧ متر، وفيه منصة للزوار ومطاعم.', c: [.4, .8, 1], dir: [0, -.2, 0] },
+      { n: 'الهيكل الأوسط', d: 'الهيكل الحديدي الشبكي بيخفف الوزن وبيقلل ضغط الهواء على البرج.', c: [1, .45, .4], dir: [0, .05, 0] },
+      { n: 'الطابق الثاني', d: 'الطابق الثاني على ارتفاع حوالي ١١٥ متر، ومنه بتشوف باريس من فوق.', c: [.5, 1, .7], dir: [0, .3, 0] },
+      { n: 'الجزء العلوي', d: 'الجزء العلوي بيضيق بسرعة لحد ما يوصل لقمة البرج.', c: [.9, .7, 1], dir: [0, .6, 0] },
+      { n: 'قمة البرج', d: 'قمة البرج فيها هوائيات البث، والارتفاع الكلي حوالي ٣٣٠ متر.', c: [1, 1, .6], dir: [0, 1, 0] }
+    ],
+    build(N, e) {
+      const w = t => .85 * Math.pow(1 - t, 2.4) + .05, Y = t => -1.5 + 3 * t;
+      const shaft = (a, b, p) => {
+        const t = a + (b - a) * rnd(), W = w(t);
+        if (rnd() < .5) e((rnd() < .5 ? -1 : 1) * W + g() * .03, Y(t), (rnd() < .5 ? -1 : 1) * W + g() * .03, p);
+        else {
+          const s = rnd() < .5, k = rnd() < .5 ? -1 : 1, u = rnd() * 2 - 1, t2 = t + .05 * Math.abs(u), W2 = w(t2);
+          e((s ? u : k) * W2 + g() * .02, Y(t2), (s ? k : u) * W2 + g() * .02, p);
+        }
+      };
+      const deck = (t, p) => {
+        const W = w(t) + .14; let x, z;
+        if (rnd() < .6) {
+          const s = rnd() * 4 | 0, u = rnd() * 2 - 1;
+          if (s < 2) { x = u * W; z = (s ? 1 : -1) * W; } else { z = u * W; x = (s === 2 ? 1 : -1) * W; }
+        } else { x = (rnd() * 2 - 1) * W; z = (rnd() * 2 - 1) * W; }
+        e(x, Y(t) + g() * .02, z, p);
+      };
+      for (let i = 0; i < N; i++) {
+        const r = rnd();
+        if (r < .32) shaft(0, .3, 0);
+        else if (r < .4) deck(.3, 1);
+        else if (r < .62) shaft(.3, .62, 2);
+        else if (r < .68) deck(.62, 3);
+        else if (r < .94) shaft(.62, .93, 4);
+        else shaft(.93, 1, 5);
+      }
+    }
+  },
+  // 2) Heart
+  {
+    name: 'القلب',
+    spinPart: -1,
+    pulse: true,
+    parts: [
+      { n: 'البطين الأيسر', d: 'البطين الأيسر أقوى حجرة في القلب، بيضخ الدم المؤكسج لكل الجسم.', c: [1, .25, .3], dir: [.5, -.35, 0] },
+      { n: 'البطين الأيمن', d: 'البطين الأيمن بيضخ الدم غير المؤكسج للرئتين عشان ياخد أكسجين.', c: [.35, .5, 1], dir: [-.5, -.35, 0] },
+      { n: 'الأذين الأيسر', d: 'الأذين الأيسر بيستقبل الدم المؤكسج الراجع من الرئتين.', c: [1, .55, .6], dir: [.65, .3, 0] },
+      { n: 'الأذين الأيمن', d: 'الأذين الأيمن بيستقبل الدم الراجع من الجسم عن طريق الوريد الأجوف.', c: [.5, .7, 1], dir: [-.65, .3, 0] },
+      { n: 'الشريان الأورطي', d: 'الشريان الأورطي أكبر شريان في الجسم، وبيوزع الدم المؤكسج على كل الأعضاء.', c: [1, .8, .3], dir: [.3, .7, 0] },
+      { n: 'الشريان الرئوي', d: 'الشريان الرئوي بيوصل الدم من البطين الأيمن للرئتين.', c: [.4, .9, 1], dir: [-.1, .7, .4] },
+      { n: 'الوريد الأجوف', d: 'الوريد الأجوف بيرجّع الدم من الجسم للأذين الأيمن.', c: [.6, .6, 1], dir: [-.5, .7, -.3] }
+    ],
+    build(N, e) {
+      const S = .95; let i = 0;
+      while (i < N) {
+        if (rnd() < .2) {
+          const k = rnd(); let cx, cz, r, y0, y1, p;
+          if (k < .45) { cx = .28; cz = 0; r = .17; y0 = .4; y1 = 1.6; p = 4; }
+          else if (k < .75) { cx = -.2; cz = .22; r = .14; y0 = .4; y1 = 1.3; p = 5; }
+          else { cx = -.62; cz = -.12; r = .11; y0 = .3; y1 = 1.4; p = 6; }
+          const a = rnd() * TAU, y = y0 + (y1 - y0) * rnd();
+          e((cx + Math.cos(a) * r) * S, y * S, (cz + Math.sin(a) * r) * S, p);
+          i++; continue;
+        }
+        const x = (rnd() * 2 - 1) * 1.3, y = (rnd() * 2 - 1) * .8, z = (rnd() * 2 - 1) * 1.3;
+        const a = x * x + 2.25 * y * y + z * z - 1;
+        const f = a * a * a - x * x * z * z * z - .1125 * y * y * z * z * z;
+        if (f <= 0 && f > -.08) { e(x * S, z * S, y * S * 1.3, z < .3 ? (x >= 0 ? 0 : 1) : (x >= 0 ? 2 : 3)); i++; }
+      }
+    }
+  },
+  // 3) DNA
+  {
+    name: 'DNA',
+    spinPart: -1,
+    pulse: false,
+    parts: [
+      { n: 'الشريط الأول', d: 'الشريط بيتكون من سكر وفوسفات بالتبادل، وده الهيكل اللي بيحمي الشفرة الوراثية.', c: [.3, .8, 1], dir: [.9, 0, 0] },
+      { n: 'الشريط الثاني', d: 'الشريط التاني عكس الأول في الاتجاه، والاتنين مع بعض بيكوّنوا اللولب المزدوج.', c: [1, .4, .7], dir: [-.9, 0, 0] },
+      { n: 'زوج A-T', d: 'الأدينين A بيرتبط دايماً بالثايمين T بواسطة رابطتين هيدروجينيتين.', c: [1, .85, .3], dir: [0, .7, 0] },
+      { n: 'زوج G-C', d: 'الجوانين G بيرتبط بالسيتوزين C بثلاث روابط هيدروجينية، وده بيخليه أقوى.', c: [.5, 1, .5], dir: [0, -.7, 0] }
+    ],
+    build(N, e) {
+      const R = .55, K = 5.5;
+      for (let i = 0; i < N; i++) {
+        const q = rnd();
+        if (q < .6) {
+          const y = (rnd() * 2 - 1) * 1.7, B = rnd() < .5, a = y * K + (B ? Math.PI : 0);
+          e(Math.cos(a) * R + g() * .07, y, Math.sin(a) * R + g() * .07, B ? 1 : 0);
+        } else {
+          const k = rnd() * 28 | 0, y = -1.65 + 3.3 * k / 27, a = y * K, u = rnd(), c = Math.cos(a) * R, s = Math.sin(a) * R;
+          e(c * (1 - 2 * u) + g() * .02, y + g() * .02, s * (1 - 2 * u) + g() * .02, k % 2 ? 3 : 2);
+        }
+      }
+    }
+  },
+  // 4) Jet Engine
+  {
+    name: 'محرك طيارة',
+    spinPart: 1,
+    pulse: false,
+    parts: [
+      { n: 'الغلاف الخارجي', d: 'الغلاف الخارجي للمحرك بيوجّه الهواء وبيقلل الضوضاء ويحمي الأجزاء الداخلية.', c: [.7, .75, .9], dir: [0, .9, 0] },
+      { n: 'مروحة المحرك', d: 'المروحة الأمامية بتسحب كمية هواء ضخمة، ومعظمه بيعدي حوالين المحرك وبيدي أغلب قوة الدفع.', c: [.4, .9, 1], dir: [-1.1, 0, 0] },
+      { n: 'الضاغط', d: 'الضاغط بيضغط الهواء على مراحل قبل ما يدخل غرفة الاحتراق.', c: [.5, 1, .7], dir: [-.5, 0, 0] },
+      { n: 'غرفة الاحتراق', d: 'هنا الوقود بيتحرق مع الهواء المضغوط وبيطلع غاز ساخن جداً.', c: [1, .5, .2], dir: [0, -.8, 0] },
+      { n: 'التوربين', d: 'التوربين بياخد طاقة من الغاز الساخن، وبيلف المروحة والضاغط.', c: [1, .8, .3], dir: [.55, 0, 0] },
+      { n: 'مخروط العادم', d: 'مخروط العادم بيوجّه الغازات الخارجة ويساهم في الدفع.', c: [.9, .55, 1], dir: [1.2, 0, 0] }
+    ],
+    build(N, e) {
+      const C = -.15, S = .95, E = (x, r, a, p) => e((x + C) * S, Math.cos(a) * r * S, Math.sin(a) * r * S, p);
+      for (let i = 0; i < N; i++) {
+        const q = rnd();
+        if (q < .28) { const x = -1.3 + 1.8 * rnd(); E(x, .8 + .08 * Math.cos((x + 1.3) / 1.8 * Math.PI) + (rnd() < .15 ? -.05 : 0) + g() * .012, rnd() * TAU, 0); }
+        else if (q < .48) { if (rnd() < .12) E(-1 + g() * .04, .15 * rnd(), rnd() * TAU, 1); else { const r = .15 + .65 * rnd(); E(-1 + g() * .035, r, (rnd() * 18 | 0) * TAU / 18 + r * .9 + (rnd() - .5) * .17, 1); } }
+        else if (q < .62) { const s = rnd() * 5 | 0; if (rnd() < .25) E(-.6 + s * .1 + rnd() * .1, .5 - s * .03, rnd() * TAU, 2); else E(-.6 + s * .1 + g() * .015, .1 + .32 * rnd() * (1 - s * .1), (rnd() * 24 | 0) * TAU / 24 + (rnd() - .5) * .1 + s * .2, 2); }
+        else if (q < .74) E(-.1 + .45 * rnd(), (rnd() < .5 ? .3 : .5) + g() * .01, rnd() * TAU, 3);
+        else if (q < .86) { const s = rnd() * 3 | 0; E(.45 + s * .11 + g() * .015, .12 + .3 * rnd(), (rnd() * 20 | 0) * TAU / 20 + (rnd() - .5) * .1 + s * .15, 4); }
+        else { const x = .8 + .8 * rnd(); E(x, .36 * (1 - (x - .8) / .8) + .02 + g() * .01, rnd() * TAU, 5); }
+      }
+    }
+  },
+  // 5) Great Pyramid of Giza
+  {
+    name: 'هرم خوفو',
+    spinPart: -1,
+    pulse: false,
+    parts: [
+      { n: 'القاعدة والحجر الأساسي', d: 'قاعدة الهرم المربعة بترتكز بدقة عالية على هضبة الجيزة.', c: [.95, .75, .4], dir: [0, -.6, 0] },
+      { n: 'الجسم الخارجي', d: 'أكثر من ٢.٣ مليون كتلة حجرية مائلة بزاوية حوالي ٥١.٨ درجة.', c: [.92, .68, .32], dir: [0, 0, 0] },
+      { n: 'حجرة الملك', d: 'حجرة الدفن الرئيسية من الجرانيت في قلب الهرم.', c: [1, .4, .3], dir: [.8, .2, 0] },
+      { n: 'البهو الكبير', d: 'ممر مائل عالي السقف بيربط الحجرة السفلية بحجرة الملك.', c: [.4, .85, 1], dir: [-.7, .1, 0] },
+      { n: 'القمة (البريميديون)', d: 'قمة الهرم اللي كانت قديماً مكسوة بطبقة لامعة.', c: [1, .95, .5], dir: [0, .9, 0] }
+    ],
+    build(N, e) {
+      for (let i = 0; i < N; i++) {
+        const r = rnd();
+        if (r < .12) {
+          e((rnd() * 2 - 1) * 1.35, -1.05 + g() * .03, (rnd() * 2 - 1) * 1.35, 0);
+        } else if (r < .2) {
+          e((rnd() * 2 - 1) * .22 + .05, -.15 + (rnd() * 2 - 1) * .12, (rnd() * 2 - 1) * .18, 2);
+        } else if (r < .27) {
+          const t = rnd();
+          e(-.45 + t * .5, -.55 + t * .4, g() * .05, 3);
+        } else {
+          const y = rnd() * 2.1 - 1.05, t = (y + 1.05) / 2.1, w = 1.3 * (1 - t);
+          const p = t > .88 ? 4 : 1;
+          const side = rnd() * 4 | 0, u = (rnd() * 2 - 1) * w;
+          if (side === 0) e(u, y, w + g() * .02, p);
+          else if (side === 1) e(u, y, -w + g() * .02, p);
+          else if (side === 2) e(w + g() * .02, y, u, p);
+          else e(-w + g() * .02, y, u, p);
+        }
+      }
+    }
+  },
+  // 6) Solar System
+  {
+    name: 'النظام الشمسي',
+    spinPart: -1,
+    pulse: true,
+    parts: [
+      { n: 'الشمس', d: 'النجم المركزي اللي بيضم ٩٩.٨٪ من كتلة النظام الشمسي.', c: [1, .75, .2], dir: [0, 0, 0] },
+      { n: 'الكواكب الداخلية', d: 'عطارد والزهرة والأرض والمريخ — كواكب صخرية قريبة من الشمس.', c: [.4, .75, 1], dir: [-.7, .3, 0] },
+      { n: 'حزام الكويكبات', d: 'منطقة مليانة صخور فضائية بين مداري المريخ والمشتري.', c: [.7, .7, .75], dir: [0, -.7, 0] },
+      { n: 'العملاقان الغازيان', d: 'المشتري وزحل بحلقاته الشهيرة المكونة من جليد وصخور.', c: [.95, .65, .4], dir: [.8, .3, 0] },
+      { n: 'العمالقة الجليديون', d: 'أورانوس ونبتون في الأطراف الباردة للنظام الشمسي.', c: [.4, .9, 1], dir: [0, .8, 0] }
+    ],
+    build(N, e) {
+      const sph = (cx, cy, cz, r, p) => {
+        const u = rnd() * 2 - 1, a = rnd() * TAU, s = Math.sqrt(1 - u * u);
+        e(cx + s * Math.cos(a) * r, cy + u * r, cz + s * Math.sin(a) * r, p);
+      };
+      for (let i = 0; i < N; i++) {
+        const q = rnd();
+        if (q < .25) sph(0, 0, 0, .38 * Math.pow(rnd(), .3), 0);
+        else if (q < .45) {
+          const rs = [.55, .72, .92, 1.12], k = rnd() * 4 | 0, a = rnd() * TAU;
+          if (rnd() < .6) e(Math.cos(a) * rs[k], g() * .01, Math.sin(a) * rs[k], 1);
+          else sph(Math.cos(k * 1.4) * rs[k], 0, Math.sin(k * 1.4) * rs[k], .055, 1);
+        } else if (q < .6) {
+          const r = 1.25 + rnd() * .16, a = rnd() * TAU;
+          e(Math.cos(a) * r, g() * .04, Math.sin(a) * r, 2);
+        } else if (q < .85) {
+          if (rnd() < .5) sph(1.55, 0, .3, .14, 3);
+          else if (rnd() < .7) sph(-1.45, .05, -.8, .12, 3);
+          else { const r = .17 + rnd() * .1, a = rnd() * TAU; e(-1.45 + Math.cos(a) * r, .05 + Math.sin(a) * .03, -.8 + Math.sin(a) * r, 3); }
+        } else {
+          const r = rnd() < .5 ? 1.85 : 2.08, a = rnd() * TAU;
+          if (rnd() < .55) e(Math.cos(a) * r, g() * .01, Math.sin(a) * r, 4);
+          else sph(Math.cos(r * 3) * r, 0, Math.sin(r * 3) * r, .08, 4);
+        }
+      }
+    }
+  },
+  // 7) Atom
+  {
+    name: 'الذرة',
+    spinPart: -1,
+    pulse: true,
+    parts: [
+      { n: 'النواة', d: 'مركز الذرة الكثيف وفيه البروتونات الموجبة والنيوترونات المتعادلة.', c: [1, .35, .35], dir: [0, 0, 0] },
+      { n: 'المدار الأول', d: 'أقرب مستوى طاقة للنواة وبيتسع لإلكترونين فقط.', c: [.35, .85, 1], dir: [.8, 0, 0] },
+      { n: 'المدار الثاني', d: 'مدار مائل بيدور فيه إلكترونات بسرعة فائقة.', c: [.5, 1, .6], dir: [-.7, .6, 0] },
+      { n: 'المدار الثالث', d: 'أبعد مدار خارجي بيحدد خصائص الذرة الكيميائية.', c: [.9, .6, 1], dir: [0, -.8, .5] }
+    ],
+    build(N, e) {
+      const orbit = (R, rx, rz, p) => {
+        const a = rnd() * TAU, x = Math.cos(a) * R, y = Math.sin(a) * R, z = g() * .02;
+        const y1 = y * Math.cos(rx) - z * Math.sin(rx), z1 = y * Math.sin(rx) + z * Math.cos(rx);
+        const x2 = x * Math.cos(rz) - y1 * Math.sin(rz), y2 = x * Math.sin(rz) + y1 * Math.cos(rz);
+        e(x2, y2, z1, p);
+      };
+      for (let i = 0; i < N; i++) {
+        const q = rnd();
+        if (q < .28) {
+          const u = rnd() * 2 - 1, a = rnd() * TAU, r = .28 * Math.pow(rnd(), .35), s = Math.sqrt(1 - u * u);
+          e(s * Math.cos(a) * r, u * r, s * Math.sin(a) * r, 0);
+        } else if (q < .52) orbit(1.15, .5, .2, 1);
+        else if (q < .76) orbit(1.3, 1.1, 1.2, 2);
+        else orbit(1.45, .9, 2.2, 3);
+      }
+    }
+  },
+  // 8) Brain
+  {
+    name: 'المخ البشري',
+    spinPart: -1,
+    pulse: false,
+    parts: [
+      { n: 'الفص الجبهي', d: 'مسؤول عن التفكير، التخطيط، اتخاذ القرار، والشخصية.', c: [.35, .8, 1], dir: [0, .4, .9] },
+      { n: 'الفص الجداري', d: 'بيعالج الإحساس باللمس، الحرارة، والألم، والإدراك المكاني.', c: [.5, 1, .6], dir: [0, .85, -.2] },
+      { n: 'الفص الصدغي', d: 'مرتبط بالسمع، فهم اللغة، والذاكرة.', c: [1, .75, .3], dir: [.85, -.1, 0] },
+      { n: 'الفص القذالي', d: 'مركز معالجة الرؤية والألوان والحركة.', c: [1, .45, .65], dir: [0, .1, -.95] },
+      { n: 'المخيخ', d: 'بيحافظ على توازن الجسم وتنسيق الحركات الدقيقة.', c: [.8, .6, 1], dir: [0, -.7, -.6] }
+    ],
+    build(N, e) {
+      for (let i = 0; i < N; i++) {
+        if (rnd() < .14) {
+          const u = rnd() * 2 - 1, a = rnd() * TAU, s = Math.sqrt(1 - u * u);
+          e(s * Math.cos(a) * .55, -.65 + u * .32, -.65 + s * Math.sin(a) * .35, 4);
+          continue;
+        }
+        const side = rnd() < .5 ? -1 : 1;
+        const u = rnd() * 2 - 1, a = rnd() * TAU, s = Math.sqrt(1 - u * u);
+        const fold = .08 * Math.sin(a * 9 + u * 12) + .04 * Math.cos(a * 17);
+        const x = side * (.38 + Math.abs(s * Math.cos(a)) * (.55 + fold));
+        const y = u * (.65 + fold) + .1;
+        const z = s * Math.sin(a) * (1.05 + fold);
+        let p = 0;
+        if (z > .25) p = 0;
+        else if (z < -.45) p = 3;
+        else if (y > .15) p = 1;
+        else p = 2;
+        e(x, y, z, p);
+      }
+    }
+  },
+  // 9) Satellite
+  {
+    name: 'قمر صناعي',
+    spinPart: -1,
+    pulse: false,
+    parts: [
+      { n: 'جسم القمر', d: 'الهيكل الرئيسي اللي بيحمي الكمبيوترات وأجهزة التوجيه والبطاريات.', c: [1, .8, .35], dir: [0, .3, 0] },
+      { n: 'الألواح الشمسية', d: 'بتحول طاقة الشمس لكهرباء عشان القمر يفضل شغال في المدار.', c: [.25, .65, 1], dir: [1.1, 0, 0] },
+      { n: 'طبق الإرسال', d: 'هوائي عالي الكسب بيبعت ويستقبل الإشارات من الأرض.', c: [.85, .9, 1], dir: [0, .9, .5] },
+      { n: 'وحدة الدفع', d: 'محرك صغير بيعدّل مدار القمر وبيحافظ على اتجاهه.', c: [1, .45, .3], dir: [0, -.95, 0] }
+    ],
+    build(N, e) {
+      for (let i = 0; i < N; i++) {
+        const q = rnd();
+        if (q < .35) {
+          e((rnd() * 2 - 1) * .38, (rnd() * 2 - 1) * .45, (rnd() * 2 - 1) * .38, 0);
+        } else if (q < .75) {
+          const s = rnd() < .5 ? -1 : 1, x = s * (.48 + rnd() * 1.15), y = (rnd() * 2 - 1) * .32;
+          const grid = (Math.abs((x * 8) % 1) < .08 || Math.abs((y * 8) % 1) < .08);
+          e(x, y, grid ? .015 : 0, 1);
+        } else if (q < .9) {
+          const r = Math.sqrt(rnd()) * .42, a = rnd() * TAU;
+          e(Math.cos(a) * r, .55 + r * r * .9, Math.sin(a) * r, 2);
+        } else {
+          const h = rnd() * .35, r = .12 + h * .35, a = rnd() * TAU;
+          e(Math.cos(a) * r, -.5 - h, Math.sin(a) * r, 3);
+        }
+      }
+    }
+  },
+  // 10) Sports Car
+  {
+    name: 'سيارة رياضية',
+    spinPart: -1,
+    pulse: false,
+    parts: [
+      { n: 'الهيكل الانسيابي', d: 'تصميم منخفض وانسيابي بيقلل مقاومة الهواء وبيزود الثبات على السرعات.', c: [1, .28, .32], dir: [0, .5, 0] },
+      { n: 'المقصورة والزجاج', d: 'زجاج أمامي مائل وسقف منخفض بيكملوا الخط الهوائي للسيارة.', c: [.4, .85, 1], dir: [0, .85, 0] },
+      { n: 'العجلات الأربع', d: 'إطارات عريضة بتضمن أقصى تماسك مع الأسفلت وقت الانطلاق والمنعطفات.', c: [.8, .82, .9], dir: [0, -.7, 0] },
+      { n: 'الجناح الخلفي', d: 'بيولّد قوة ضغط للأسفل (Downforce) عشان يثبت العربية من الخلف.', c: [1, .75, .25], dir: [-.9, .4, 0] }
+    ],
+    build(N, e) {
+      const wheel = (wx, wz) => {
+        const a = rnd() * TAU, r = .24 + (rnd() < .3 ? rnd() * .06 : 0);
+        e(wx + Math.cos(a) * r, -.38 + Math.sin(a) * r, wz + (rnd() * 2 - 1) * .12, 2);
+      };
+      for (let i = 0; i < N; i++) {
+        const q = rnd();
+        if (q < .24) {
+          const w = rnd() * 4 | 0;
+          wheel(w < 2 ? -.95 : .95, w % 2 ? .62 : -.62);
+        } else if (q < .34) {
+          e(-1.42 + g() * .02, .25 + (rnd() * 2 - 1) * .03, (rnd() * 2 - 1) * .58, 3);
+        } else if (q < .52) {
+          const x = -.6 + rnd() * 1.1, z = (rnd() * 2 - 1) * .48, y = .15 + .32 * Math.cos(x * 1.5);
+          e(x, y, z, 1);
+        } else {
+          const x = (rnd() * 2 - 1) * 1.5, z = (rnd() * 2 - 1) * .62;
+          const h = .28 * (1 - Math.abs(x) / 1.8) + (x > -.6 && x < .5 ? .08 : 0);
+          e(x, -.25 + rnd() * h, z, 0);
+        }
+      }
+    }
+  },
+  // 11) Burj Khalifa
+  {
+    name: 'برج خليفة',
+    spinPart: -1,
+    pulse: false,
+    parts: [
+      { n: 'القاعدة ذات الأجنحة', d: 'تصميم على شكل حرف Y بيثبت البرج وبيقلل تأثير الرياح القوية.', c: [.4, .85, 1], dir: [0, -.7, 0] },
+      { n: 'الأبراج السفلية', d: 'تدرجات لولبية بتخلي كل قطاع يضيق بارتفاع محسوب.', c: [.6, .95, .8], dir: [.6, -.2, 0] },
+      { n: 'القطاعات الوسطى', d: 'التناقص المتدرج بيوزع الوزن وبيسمح بإطلالات مفتوحة.', c: [.8, .75, 1], dir: [-.6, .2, 0] },
+      { n: 'القمة والمسلة', d: 'الجزء الأعلى بيصل لارتفاع ٨٢٨ متر كأطول مبنى في العالم.', c: [1, .95, .55], dir: [0, .95, 0] }
+    ],
+    build(N, e) {
+      for (let i = 0; i < N; i++) {
+        const t = rnd(), y = -1.7 + 3.4 * t, wing = rnd() * 3 | 0;
+        const baseA = wing * TAU / 3;
+        const len = .95 * Math.pow(1 - t, 1.8) + .04;
+        const d = rnd() * len;
+        const x = Math.cos(baseA) * d + g() * .025;
+        const z = Math.sin(baseA) * d + g() * .025;
+        const p = t < .22 ? 0 : t < .5 ? 1 : t < .82 ? 2 : 3;
+        e(x, y, z, p);
+      }
+    }
+  },
+  // 12) Mosque Dome & Minarets
+  {
+    name: 'القبة والمآذن',
+    spinPart: -1,
+    pulse: false,
+    parts: [
+      { n: 'الصحن والجدران', d: 'القاعدة المربعة اللي بتحمل القبة وبتشكل فراغ الصلاة الرئيسي.', c: [.9, .86, .78], dir: [0, -.6, 0] },
+      { n: 'القبة الرئيسية', d: 'القبة نصف الكروية بتوزع الصوت والإضاءة الطبيعية داخل المكان.', c: [1, .82, .3], dir: [0, .85, 0] },
+      { n: 'المآذن الأربع', d: 'مآذن رفيعة على الزوايا الأربع بتبرز الهوية المعمارية.', c: [.5, .9, 1], dir: [.8, .3, 0] },
+      { n: 'الهلال العلوي', d: 'الهلال فوق قمة القبة.', c: [1, .95, .5], dir: [0, 1.15, 0] }
+    ],
+    build(N, e) {
+      for (let i = 0; i < N; i++) {
+        const q = rnd();
+        if (q < .38) {
+          const s = rnd() * 4 | 0, u = (rnd() * 2 - 1) * .95, y = -.9 + rnd() * .75;
+          if (s === 0) e(u, y, .95, 0);
+          else if (s === 1) e(u, y, -.95, 0);
+          else if (s === 2) e(.95, y, u, 0);
+          else e(-.95, y, u, 0);
+        } else if (q < .7) {
+          const u = rnd(), a = rnd() * TAU, r = .68 * Math.sqrt(1 - u * u);
+          e(Math.cos(a) * r, -.15 + u * .78, Math.sin(a) * r, 1);
+        } else if (q < .95) {
+          const m = rnd() * 4 | 0, mx = m < 2 ? -.95 : .95, mz = m % 2 ? .95 : -.95;
+          const y = -.9 + rnd() * 1.95, r = y > .8 ? .09 * (1 - (y - .8) / .3) : .09, a = rnd() * TAU;
+          e(mx + Math.cos(a) * r, y, mz + Math.sin(a) * r, 2);
+        } else {
+          const a = rnd() * TAU * .8 - .4;
+          e(Math.cos(a) * .12, .78 + Math.sin(a) * .12, 0, 3);
+        }
+      }
+    }
+  },
+  // 13) Blossom Tree
+  {
+    name: 'شجرة مزهرة',
+    spinPart: -1,
+    pulse: false,
+    parts: [
+      { n: 'الجذع', d: 'بينقل الماء والأملاح من الجذور لباقي أجزاء الشجرة.', c: [.65, .42, .25], dir: [0, -.7, 0] },
+      { n: 'الأغصان الرئيسية', d: 'بتتفرع عشان توزّع الأوراق وتستقبل أكبر قدر من ضوء الشمس.', c: [.75, .5, .3], dir: [.6, .1, 0] },
+      { n: 'التاج المزهر', d: 'آلاف النقاط الوردية بتمثل الزهور المتجمعة في قمة الشجرة.', c: [1, .6, .78], dir: [0, .85, 0] }
+    ],
+    build(N, e) {
+      for (let i = 0; i < N; i++) {
+        const q = rnd();
+        if (q < .22) {
+          const y = -1.35 + rnd() * 1.15, r = .16 * (1 - (y + 1.35) / 2.2) + .04, a = rnd() * TAU;
+          e(Math.cos(a) * r, y, Math.sin(a) * r, 0);
+        } else if (q < .36) {
+          const b = rnd() * 5 | 0, ba = b * TAU / 5, t = rnd();
+          e(Math.cos(ba) * t * .65, -.2 + t * .65, Math.sin(ba) * t * .65, 1);
+        } else {
+          const c = rnd() * 5 | 0, ba = c * TAU / 5;
+          const cx = Math.cos(ba) * .55 * (c === 0 ? 0 : 1), cy = .55 + (c === 0 ? .35 : 0), cz = Math.sin(ba) * .55 * (c === 0 ? 0 : 1);
+          const u = rnd() * 2 - 1, a = rnd() * TAU, r = Math.pow(rnd(), .35) * .62, s = Math.sqrt(1 - u * u);
+          e(cx + s * Math.cos(a) * r, cy + u * r * .72, cz + s * Math.sin(a) * r, 2);
+        }
+      }
+    }
+  },
+  // 14) Double Torus / Quantum Knot
+  {
+    name: 'عقدة رياضية',
+    spinPart: -1,
+    pulse: true,
+    parts: [
+      { n: 'المسار الأول', d: 'منحنى Torus Knot بارامتري بيتكرر بانتظام في الفضاء الثلاثي.', c: [.3, .9, 1], dir: [.8, .3, 0] },
+      { n: 'المسار الثاني', d: 'حلقة متشابكة مع المسار الأول لتوضيح التناظر الطوبولوجي.', c: [1, .4, .9], dir: [-.8, -.3, 0] },
+      { n: 'القلب الضوئي', d: 'مركز الطاقة اللي بتدور حواليه المسارات.', c: [1, .9, .4], dir: [0, 0, 0] }
+    ],
+    build(N, e) {
+      for (let i = 0; i < N; i++) {
+        const q = rnd();
+        if (q < .46) {
+          const t = rnd() * TAU, r = .85 + .35 * Math.cos(3 * t);
+          e(r * Math.cos(2 * t) + g() * .05, .45 * Math.sin(3 * t) + g() * .05, r * Math.sin(2 * t) + g() * .05, 0);
+        } else if (q < .92) {
+          const t = rnd() * TAU, r = .85 + .35 * Math.cos(3 * t + Math.PI);
+          e(r * Math.sin(2 * t) + g() * .05, -.45 * Math.sin(3 * t + Math.PI) + g() * .05, r * Math.cos(2 * t) + g() * .05, 1);
+        } else {
+          const u = rnd() * 2 - 1, a = rnd() * TAU, r = .24 * Math.pow(rnd(), .4), s = Math.sqrt(1 - u * u);
+          e(s * Math.cos(a) * r, u * r, s * Math.sin(a) * r, 2);
+        }
+      }
+    }
+  }
+];
+
+</script>
+  <script>
+"use strict";
+const cv = $('gl'), gl = cv.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' });
+if (!gl) { document.body.innerHTML = '<h2 style="padding:30px">المتصفح مش بيدعم WebGL2</h2>'; throw new Error('No WebGL2'); }
+
+const VS = `#version 300 es
+precision highp float;
+layout(location=0) in vec3 aT;
+layout(location=1) in vec4 aR;
+uniform mat3 uRot;
+uniform float uAsm,uExp,uTime,uAlpha,uPull,uPullP,uHi,uSize,uAsp,uSpinP,uPulse;
+uniform vec3 uDir[8];
+uniform vec3 uCol[8];
+out vec3 vC;
+out float vA;
+void main(){
+  int p = int(aR.w + .5);
+  vec3 s = normalize(aR.xyz * 2. - 1. + 1e-4) * (.6 + 2.6 * fract(aR.x * 91.7 + aR.y * 13.1));
+  vec3 sc = s + .14 * vec3(sin(uTime * .7 + aR.x * 40.), cos(uTime * .6 + aR.y * 40.), sin(uTime * .5 + aR.z * 40.));
+  float k = smoothstep(0., 1., clamp(uAsm * 1.35 - aR.x * .35, 0., 1.));
+  vec3 q = aT;
+  if(p == int(uSpinP)){
+    float a = uTime * 5., c = cos(a), sn = sin(a);
+    q.yz = vec2(c * q.y - sn * q.z, sn * q.y + c * q.z);
+  }
+  vec3 pos = mix(sc, q, k) + uDir[p] * uExp * k;
+  pos *= 1. + uPulse;
+  pos = uRot * pos;
+  bool hi = float(p) == uHi;
+  if(float(p) == uPullP){ pos.xy *= 1. + .3 * uPull; pos.z += 1.7 * uPull; }
+  float d = max(${CAM.toFixed(2)} - pos.z, .3);
+  gl_Position = vec4(pos.x / (${FOV.toFixed(5)} * uAsp), pos.y / ${FOV.toFixed(5)}, 0., d);
+  gl_PointSize = uSize * (hi ? 1.7 : 1.) * (3.4 / d);
+  vC = mix(uCol[p], vec3(1.), hi ? .55 : 0.) * clamp(1. - (d - 3.) / 3., .35, 1.4);
+  vA = uAlpha * (hi ? .9 : .34);
+}`;
+
+const FS = `#version 300 es
+precision mediump float;
+in vec3 vC;
+in float vA;
+out vec4 o;
+void main(){
+  vec2 d = gl_PointCoord - .5;
+  float r = dot(d, d);
+  if(r > .25) discard;
+  float a = smoothstep(.25, 0., r);
+  o = vec4(vC * a * vA, a * vA);
+}`;
+
+function sh(t, s) {
+  const o = gl.createShader(t);
+  gl.shaderSource(o, s);
+  gl.compileShader(o);
+  if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw gl.getShaderInfoLog(o);
+  return o;
+}
+
+const prog = gl.createProgram();
+gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS));
+gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS));
+gl.linkProgram(prog);
+if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw gl.getProgramInfoLog(prog);
+gl.useProgram(prog);
+
+const U = {};
+['uRot','uAsm','uExp','uTime','uAlpha','uPull','uPullP','uHi','uSize','uAsp','uSpinP','uPulse','uDir','uCol']
+  .forEach(n => U[n] = gl.getUniformLocation(prog, n));
+
+const vao = gl.createVertexArray(), bT = gl.createBuffer(), bR = gl.createBuffer();
+gl.bindVertexArray(vao);
+gl.bindBuffer(gl.ARRAY_BUFFER, bT); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
+gl.bindBuffer(gl.ARRAY_BUFFER, bR); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 0, 0);
+gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE);
+
+let cur = 0, centers = [];
+
+// نفس مصفوفة الدوران المستخدمة في uRot (column-major) لضمان تطابق pickPart مع الرسم
+function getRotMatrix(yaw, pitch) {
+  const c = Math.cos(yaw), s = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+  return [
+    c, sp * s, -cp * s,
+    0, cp, sp,
+    s, -sp * c, cp * c
+  ];
+}
+
+function applyRotMat(m, x, y, z) {
+  return [
+    m[0] * x + m[3] * y + m[6] * z,
+    m[1] * x + m[4] * y + m[7] * z,
+    m[2] * x + m[5] * y + m[8] * z
+  ];
+}
+
+function loadModel(i) {
+  const m = MODELS[i], pos = new Float32Array(N * 3), rr = new Float32Array(N * 4);
+  const cs = new Float32Array(24), cn = new Float32Array(8);
+  let n = 0;
+  m.build(N, (x, y, z, p) => {
+    if (n >= N) return;
+    pos[n * 3] = x; pos[n * 3 + 1] = y; pos[n * 3 + 2] = z;
+    const j = n * 4;
+    rr[j] = rnd(); rr[j + 1] = rnd(); rr[j + 2] = rnd(); rr[j + 3] = p;
+    cs[p * 3] += x; cs[p * 3 + 1] += y; cs[p * 3 + 2] += z; cn[p]++;
+    n++;
+  });
+  centers = m.parts.map((_, p) => {
+    const cnt = cn[p] || 1;
+    return [cs[p * 3] / cnt, cs[p * 3 + 1] / cnt, cs[p * 3 + 2] / cnt];
+  });
+  gl.bindBuffer(gl.ARRAY_BUFFER, bT); gl.bufferData(gl.ARRAY_BUFFER, pos, gl.STATIC_DRAW);
+  gl.bindBuffer(gl.ARRAY_BUFFER, bR); gl.bufferData(gl.ARRAY_BUFFER, rr, gl.STATIC_DRAW);
+  const dir = new Float32Array(24), col = new Float32Array(24);
+  m.parts.forEach((p, k) => { dir.set(p.dir, k * 3); col.set(p.c, k * 3); });
+  gl.uniform3fv(U.uDir, dir); gl.uniform3fv(U.uCol, col);
+  cur = i;
+}
+
+</script>
+  <script>
+"use strict";
+const S = {
+  alpha: 0, alphaT: 0, asm: 0, asmT: 0, exp: 0, expT: 0,
+  pull: 0, pullT: 0, pullP: -1, hi: -1,
+  yaw: .3, pitch: -.1, tyaw: .3, tpitch: -.1,
+  appeared: false, formed: false, pending: null, sel: 0, drag: false, shot: 0
+};
+let lastHand = 0, asp = 1;
+let hoverP = -1, hoverT = 0, spokenP = -1, curG = 'none', cand = 'none', cc = 0;
+const Q = { count: N, auto: true, voice: true, telemetry: false };
+const TELEM = { pinchD: 0, snapD: 0, cnt: 0, handSize: 0, handsCount: 0, handSpan: 0 };
+
+function selectModel(i) {
+  if (i < 0 || i >= MODELS.length) return;
+  S.pending = i;
+  S.sel = i;
+}
+loadModel(0);
+
+function doSnap() {
+  S.appeared = true; S.alphaT = 1; S.asmT = 0; S.expT = 0; S.formed = false;
+  $('hint').style.display = 'none';
+}
+function doFist() {
+  if (!S.appeared) return;
+  S.formed = true; S.asmT = 1; S.expT = 0;
+}
+function doOpen(factor = 1) {
+  if (!S.appeared || !S.formed) return;
+  S.asmT = 1;
+  S.expT = Math.max(0, Math.min(1.6, factor));
+}
+
+function pickPart(nx, ny) {
+  if (!S.appeared || S.asm < .7) return -1;
+  const P = MODELS[cur].parts;
+  const rotMat = getRotMatrix(S.yaw, S.pitch);
+  let best = -1, bd = .55;
+  centers.forEach((c, p) => {
+    const d0 = P[p].dir;
+    const r = applyRotMat(rotMat, c[0] + d0[0] * S.exp, c[1] + d0[1] * S.exp, c[2] + d0[2] * S.exp);
+    const d = Math.max(CAM - r[2], .3);
+    const px = r[0] / (FOV * asp * d), py = r[1] / (FOV * d);
+    const dd = Math.hypot(px - nx, py - ny);
+    if (dd < bd) { bd = dd; best = p; }
+  });
+  return best;
+}
+
+function analyzeHand(lm) {
+  const D = (a, b) => Math.hypot(lm[a].x - lm[b].x, lm[a].y - lm[b].y);
+  const size = D(0, 9) + 1e-6;
+  const ext = (t, pp) => D(t, 0) > D(pp, 0) * 1.08;
+  const fi = [ext(8, 6), ext(12, 10), ext(16, 14), ext(20, 18)];
+  const cnt = fi.filter(Boolean).length;
+  const pinchD = D(4, 8) / size;
+  const snapD = D(4, 12) / size;
+
+  let g = 'none';
+  if (pinchD < .3 && D(8, 0) > size * .95) g = 'pinch';
+  else if (cnt === 0) g = 'fist';
+  else if (cnt >= 4) g = 'open';
+  else if (fi[0] && cnt === 1) g = 'point';
+
+  const tip = g === 'pinch'
+    ? { x: 1 - (lm[4].x + lm[8].x) / 2, y: (lm[4].y + lm[8].y) / 2 }
+    : { x: 1 - lm[8].x, y: lm[8].y };
+
+  return { g, cnt, pinchD, snapD, size, tip };
+}
+
+function applyGesture(g, tip) {
+  if (g !== curG) {
+    curG = g;
+    if (g !== 'pinch' && g !== 'two_pinch') S.pullT = 0;
+    if (g !== 'point' && g !== 'pinch' && g !== 'two_pinch') { S.hi = -1; hoverP = -1; }
+
+    if (g === 'fist') doFist();
+    else if (g === 'open') doOpen(1);
+    else if (g === 'two_fist') {
+      doFist();
+      S.tyaw = .3;
+      S.tpitch = -.1;
+    } else if (g === 'two_open') {
+      if (!S.appeared) { S.appeared = true; S.alphaT = 1; $('hint').style.display = 'none'; }
+      S.formed = true;
+      doOpen(1.35);
+    }
+
+    if (g === 'pinch' && tip) {
+      const p = pickPart(tip.x * 2 - 1, 1 - tip.y * 2);
+      if (p >= 0) { S.pullP = p; S.pullT = 1; S.hi = p; }
+    }
+  }
+
+  if (g === 'point' && tip) {
+    const p = pickPart(tip.x * 2 - 1, 1 - tip.y * 2), now = performance.now();
+    S.hi = p;
+    if (p !== hoverP) { hoverP = p; hoverT = now; }
+    else if (p >= 0 && now - hoverT > 700 && spokenP !== p) {
+      spokenP = p;
+      showPart(cur, p, true);
+    }
+    if (p < 0) spokenP = -1;
+  }
+}
+
+const vid = $('vid'), cctx = $('cam').getContext('2d'), curEl = $('cur');
+let snapT = 0, lastSnap = 0;
+
+function onResults(r) {
+  const handsList = r.multiHandLandmarks || [];
+  if (handsList.length > 0) lastHand = performance.now();
+
+  cctx.save(); cctx.scale(-1, 1); cctx.drawImage(r.image, -200, 0, 200, 150); cctx.restore();
+  if (!handsList.length) {
+    TELEM.handsCount = 0; TELEM.handSpan = 0;
+    curEl.style.display = 'none';
+    applyGesture('none');
+    return;
+  }
+
+  const palette = ['#7cf', '#c8f'];
+  handsList.forEach((lm, idx) => {
+    cctx.fillStyle = palette[idx % palette.length];
+    lm.forEach(p => {
+      cctx.beginPath();
+      cctx.arc((1 - p.x) * 200, p.y * 150, 2.5, 0, TAU);
+      cctx.fill();
+    });
+  });
+
+  const h0 = analyzeHand(handsList[0]);
+  const now = performance.now();
+  TELEM.pinchD = h0.pinchD;
+  TELEM.snapD = h0.snapD;
+  TELEM.cnt = h0.cnt;
+  TELEM.handSize = h0.size;
+  TELEM.handsCount = handsList.length;
+
+  // طرقعة بأي يد تستدعي المجسم
+  handsList.forEach(lm => {
+    const info = analyzeHand(lm);
+    if (info.snapD < .3) { if (!snapT) snapT = now; }
+    else if (snapT) {
+      if (info.snapD > .5 && now - snapT < 450 && now - lastSnap > 900) { doSnap(); lastSnap = now; }
+      if (info.snapD > .5) snapT = 0;
+    }
+  });
+
+  let g = h0.g;
+  let tip = h0.tip;
+
+  if (handsList.length >= 2) {
+    const h1 = analyzeHand(handsList[1]);
+    const span = Math.hypot(handsList[0][9].x - handsList[1][9].x, handsList[0][9].y - handsList[1][9].y);
+    TELEM.handSpan = span;
+
+    // خط ربط بصري بين اليدين في معاينة الكاميرا
+    cctx.save();
+    cctx.strokeStyle = '#8fa0ff';
+    cctx.lineWidth = 1.5;
+    cctx.beginPath();
+    cctx.moveTo((1 - handsList[0][9].x) * 200, handsList[0][9].y * 150);
+    cctx.lineTo((1 - handsList[1][9].x) * 200, handsList[1][9].y * 150);
+    cctx.stroke();
+    cctx.restore();
+
+    if (h0.g === 'fist' && h1.g === 'fist') {
+      g = 'two_fist';
+    } else if (h0.g === 'open' && h1.g === 'open') {
+      g = 'two_open';
+    } else if (h0.g === 'pinch' && h1.g === 'pinch') {
+      g = 'two_pinch';
+      tip = { x: (h0.tip.x + h1.tip.x) / 2, y: (h0.tip.y + h1.tip.y) / 2 };
+      if (S.appeared && S.formed) {
+        S.expT = Math.max(0, Math.min(1.5, (span - .15) * 3.2));
+      }
+    } else if (h0.g === 'point' || h1.g === 'point') {
+      g = 'point';
+      tip = h0.g === 'point' ? h0.tip : h1.tip;
+    } else if (S.appeared) {
+      const mx = 1 - (handsList[0][9].x + handsList[1][9].x) / 2;
+      const my = (handsList[0][9].y + handsList[1][9].y) / 2;
+      S.tyaw = (mx - .5) * 3.2 + (span - .35) * 2.0;
+      S.tpitch = Math.max(-1.3, Math.min(1.3, (my - .5) * 1.8));
+    }
+  } else {
+    TELEM.handSpan = 0;
+  }
+
+  if (g === cand) cc++; else { cand = g; cc = 1; }
+
+  curEl.style.display = 'block';
+  curEl.style.left = tip.x * innerWidth + 'px';
+  curEl.style.top = tip.y * innerHeight + 'px';
+
+  if (cc >= 3) applyGesture(cand, tip);
+
+  if (handsList.length === 1 && S.appeared && (curG === 'open' || curG === 'fist' || curG === 'none')) {
+    const lm = handsList[0];
+    const roll = Math.atan2(-(lm[9].x - lm[0].x), -(lm[9].y - lm[0].y));
+    const hx = 1 - lm[9].x, hy = lm[9].y;
+    S.tyaw = -roll * 1.6 + (hx - .5) * 2.4;
+    S.tpitch = (hy - .5) * 1.4;
+  }
+}
+
+async function startCam() {
+  try {
+    const st = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, facingMode: 'user' } });
+    vid.srcObject = st; await vid.play();
+    const hands = new Hands({ locateFile: f => 'https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/' + f });
+    hands.setOptions({ maxNumHands: 2, modelComplexity: 1, minDetectionConfidence: .6, minTrackingConfidence: .5 });
+    hands.onResults(onResults);
+    document.body.classList.add('cam-on');
+    let busy = false;
+    const tick = async () => {
+      if (!busy && vid.readyState >= 2) {
+        busy = true;
+        try { await hands.send({ image: vid }); } catch (e) {}
+        busy = false;
+      }
+      requestAnimationFrame(tick);
+    };
+    tick();
+    if (window.speechSynthesis) speechSynthesis.getVoices();
+  } catch (err) {
+    if (window.onCamError) onCamError(err);
+  }
+}
+
+addEventListener('keydown', e => {
+  const k = e.key.toLowerCase();
+  if (k === ' ') { e.preventDefault(); doSnap(); }
+  else if (k === 'f') doFist();
+  else if (k === 'o') doOpen(1);
+  else if (k === 'arrowleft') S.tyaw -= .3;
+  else if (k === 'arrowright') S.tyaw += .3;
+  else if (k === 'arrowup') S.tpitch -= .2;
+  else if (k === 'arrowdown') S.tpitch += .2;
+  else if (k === 'p' && S.appeared && S.formed) {
+    const p = (S.pullP + 1) % MODELS[cur].parts.length;
+    S.pullP = p; S.hi = p; S.pullT = S.pullT ? 0 : 1;
+    showPart(cur, p, true);
+  }
+});
+
+function resize() {
+  const d = Math.min(devicePixelRatio || 1, 2);
+  cv.width = innerWidth * d; cv.height = innerHeight * d;
+  gl.viewport(0, 0, cv.width, cv.height);
+  asp = innerWidth / innerHeight;
+  gl.uniform1f(U.uAsp, asp);
+  gl.uniform1f(U.uSize, 2.4 * d);
+}
+addEventListener('resize', resize); resize();
+
+let last = performance.now(), fc = 0, ft = last;
+function frame(t) {
+  const dt = Math.min((t - last) / 1000, .05); last = t;
+  const ex = r => 1 - Math.exp(-dt * r);
+
+  if (S.pending !== null) {
+    S.asmT = 0; S.expT = 0;
+    if (S.asm < .04) {
+      loadModel(S.pending); S.pending = null;
+      S.asmT = S.formed ? 1 : 0; S.hi = -1; S.pullP = -1; S.pull = 0;
+    }
+  }
+
+  S.alpha += (S.alphaT - S.alpha) * ex(3);
+  S.asm += (S.asmT - S.asm) * ex(2.2);
+  S.exp += (S.expT - S.exp) * ex(3);
+  S.pull += (S.pullT - S.pull) * ex(6);
+  if (S.pull < .01 && !S.pullT && curG !== 'pinch' && curG !== 'two_pinch') S.pullP = -1;
+
+  if (curG === 'none' && S.appeared && !S.pending && !S.drag) S.tyaw += dt * .12;
+  S.yaw += (S.tyaw - S.yaw) * ex(5);
+  S.pitch += (S.tpitch - S.pitch) * ex(5);
+
+  const T = t / 1000;
+  const m = MODELS[cur];
+  gl.uniformMatrix3fv(U.uRot, false, getRotMatrix(S.yaw, S.pitch));
+  gl.uniform1f(U.uAsm, S.asm);
+  gl.uniform1f(U.uExp, S.exp);
+  gl.uniform1f(U.uTime, T);
+  gl.uniform1f(U.uAlpha, S.alpha);
+  gl.uniform1f(U.uPull, S.pull);
+  gl.uniform1f(U.uPullP, S.pullP);
+  gl.uniform1f(U.uHi, S.hi);
+  gl.uniform1f(U.uSpinP, m.spinPart ?? -1);
+  gl.uniform1f(U.uPulse, m.pulse ? .045 * Math.exp(-((T * 1.1) % 1) * 9) : 0);
+
+  gl.clearColor(.02, .024, .05, 1);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+  if (S.alpha > .01) gl.drawArrays(gl.POINTS, 0, Q.count | 0);
+
+  if (S.shot) {
+    S.shot = 0;
+    cv.toBlob(b => {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(b); a.download = 'wondersnap_v2.png'; a.click();
+    });
+  }
+
+  fc++;
+  if (t - ft > 1000) {
+    const f = fc;
+    $('fps').textContent = f + ' FPS · ' + (Q.count | 0).toLocaleString() + ' pts';
+    if (Q.auto && S.alpha > .9) {
+      if (f < 45 && Q.count > 40000) Q.count = Math.max(40000, Q.count * .8);
+      else if (f >= 58 && Q.count < N) Q.count = Math.min(N, Q.count * 1.1);
+    }
+    fc = 0; ft = t;
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+</script>
+  <script>
+"use strict";
+const STR = {
+  en: {
+    tag: 'Learn by touching the air',
+    sub: '14 interactive 3D models made of 200,000 GPU particles, controlled only by your hand and a webcam.',
+    cam: 'Launch with camera', demo: 'Try demo (mouse / touch)',
+    privacy: 'Camera frames are processed locally in your browser.',
+    hint: 'Snap your fingers — or press Summon',
+    summon: 'Summon', assemble: 'Assemble', explode: 'Explode',
+    settings: 'Settings', quality: 'Particle quality',
+    voice: 'Voice explanations', preview: 'Camera preview',
+    telemetry: 'CV gesture telemetry',
+    camErr: 'Camera unavailable — demo controls enabled',
+    models: [
+      'Eiffel Tower','Heart','DNA','Jet Engine','Great Pyramid',
+      'Solar System','Atom','Brain','Satellite','Sports Car',
+      'Burj Khalifa','Mosque Dome','Blossom Tree','Torus Knot'
+    ],
+    g: { none: 'No hand', fist: 'Fist', open: 'Open hand', pinch: 'Pinch', point: 'Pointing' },
+    st: { hidden: 'Waiting for a snap', scatter: 'Particles floating', formed: 'Assembled', exploded: 'Exploded view' },
+    guide: [
+      '🫰 Snap — summon','✊ Fist — assemble','✋ Open hand — explode',
+      '🔄 Rotate wrist — spin','🤏 Pinch — pull a part',
+      '☝️ Point — hear it explained','Mouse: drag = rotate, click = inspect'
+    ]
+  },
+  ar: {
+    tag: 'اتعلّم بإيدك في الهواء',
+    sub: '١٤ مجسم 3D تفاعلي من 200,000 نقطة على الـ GPU، بتتحكم فيها بإيدك وكاميرا الويب بس.',
+    cam: 'شغّل بالكاميرا', demo: 'جرّب بالماوس / اللمس',
+    privacy: 'صور الكاميرا بتتعالج محلياً داخل متصفحك.',
+    hint: 'اطرقع بأصابعك — أو اضغط استدعاء',
+    summon: 'استدعاء', assemble: 'تجميع', explode: 'تفكيك',
+    settings: 'الإعدادات', quality: 'جودة النقاط',
+    voice: 'الشرح الصوتي', preview: 'معاينة الكاميرا',
+    telemetry: 'عرض قياسات الكاميرا والإيماءات',
+    camErr: 'الكاميرا مش متاحة — تم تفعيل التحكم بالماوس',
+    models: [
+      'برج إيفل','القلب','DNA','محرك طيارة','هرم خوفو',
+      'النظام الشمسي','الذرة','المخ البشري','قمر صناعي','سيارة رياضية',
+      'برج خليفة','القبة والمآذن','شجرة مزهرة','عقدة رياضية'
+    ],
+    g: { none: 'مفيش إيد', fist: 'قبضة', open: 'إيد مفتوحة', pinch: 'قرص', point: 'إشارة' },
+    st: { hidden: 'في انتظار الطرقعة', scatter: 'النقاط عايمة', formed: 'مجمّع', exploded: 'عرض مفكك' },
+    guide: [
+      '🫰 طرقعة — استدعاء','✊ قبضة — تجميع','✋ فتح — تفكيك',
+      '🔄 لف المعصم — تدوير','🤏 قرص — سحب جزء',
+      '☝️ إشارة — شرح صوتي','الماوس: سحب = تدوير، ضغط = فحص'
+    ]
+  }
+};
+
+const EN = [
+  [['Legs','Carry the tower weight and curve inward.'],['First floor','~57 m high with visitor decks.'],['Lattice shaft','Open iron lattice reduces wind load.'],['Second floor','~115 m high overlooking Paris.'],['Upper section','Narrows sharply toward the summit.'],['Summit','Broadcast antennas at ~330 m.']],
+  [['Left ventricle','Pumps oxygen-rich blood to the body.'],['Right ventricle','Pumps blood to the lungs.'],['Left atrium','Receives oxygenated blood.'],['Right atrium','Receives venous blood.'],['Aorta','Largest artery in the body.'],['Pulmonary artery','Carries blood to lungs.'],['Vena cava','Returns blood to the heart.']],
+  [['Strand 1','Sugar-phosphate backbone.'],['Strand 2','Opposite strand forming the helix.'],['A–T pairs','Two hydrogen bonds.'],['G–C pairs','Three hydrogen bonds.']],
+  [['Nacelle','Outer casing guiding airflow.'],['Fan','Draws in air for thrust.'],['Compressor','Compresses air in stages.'],['Combustor','Fuel burns with compressed air.'],['Turbine','Extracts energy from hot gas.'],['Exhaust cone','Directs exiting exhaust.']],
+  [['Base','Square foundation on the Giza plateau.'],['Outer casing','Over 2.3 million limestone blocks.'],['King chamber','Granite burial chamber inside.'],['Grand gallery','Sloped corridor leading upward.'],['Pyramidion','Apex capstone of the pyramid.']],
+  [['Sun','Contains 99.8% of solar system mass.'],['Inner planets','Rocky planets near the Sun.'],['Asteroid belt','Debris ring between Mars and Jupiter.'],['Gas giants','Jupiter and ringed Saturn.'],['Ice giants','Uranus and Neptune.']],
+  [['Nucleus','Protons and neutrons at the center.'],['Shell 1','Innermost energy shell.'],['Shell 2','Inclined mid orbital ring.'],['Shell 3','Outermost valence shell.']],
+  [['Frontal lobe','Thinking, planning and decisions.'],['Parietal lobe','Touch and spatial awareness.'],['Temporal lobe','Hearing, language and memory.'],['Occipital lobe','Visual processing center.'],['Cerebellum','Balance and fine motor control.']],
+  [['Bus / body','Main frame housing electronics.'],['Solar panels','Convert sunlight to power.'],['Dish antenna','Communication link with Earth.'],['Thruster','Adjusts orbit and orientation.']],
+  [['Bodywork','Low aerodynamic silhouette.'],['Cockpit','Sloped canopy glass.'],['Wheels','Wide grip tires.'],['Rear wing','Generates downforce for stability.']],
+  [['Y-shaped base','Resists high wind forces.'],['Lower tiers','Spiraling setback geometry.'],['Mid sections','Step-backs distribute load.'],['Spire','Top peak reaching 828 meters.']],
+  [['Walls & court','Base supporting the central dome.'],['Main dome','Hemispherical acoustic roof.'],['Minarets','Four slender corner towers.'],['Crescent','Finial atop the dome.']],
+  [['Trunk','Transports water and nutrients.'],['Branches','Spread foliage toward sunlight.'],['Blossoms','Flowering crown of the tree.']],
+  [['Knot path 1','Parametric torus knot curve.'],['Knot path 2','Interlocked symmetric loop.'],['Core','Central luminous anchor.']]
+];
+
+let lang = (navigator.language || 'en').toLowerCase().startsWith('ar') ? 'ar' : 'en';
+const GI = { none: '·', fist: '✊', open: '✋', pinch: '🤏', point: '☝️' };
+const handRecent = () => performance.now() - lastHand < 600;
+
+function buildModels() {
+  const b = $('btns'); b.innerHTML = '';
+  STR[lang].models.forEach((n, i) => {
+    const x = document.createElement('button');
+    x.textContent = (i + 1) + ' · ' + n;
+    x.onclick = () => selectModel(i);
+    b.appendChild(x);
+  });
+}
+
+function applyLang() {
+  const s = STR[lang];
+  document.documentElement.lang = lang;
+  document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+  document.querySelectorAll('[data-i]').forEach(e => e.textContent = s[e.dataset.i]);
+  $('guide-body').innerHTML = s.guide.map(x => '<li>' + x + '</li>').join('');
+  $('lang').textContent = lang === 'ar' ? 'EN' : 'عربي';
+  buildModels();
+}
+
+function speak(t, l) {
+  if (!Q.voice || !window.speechSynthesis) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(t);
+  u.lang = l === 'ar' ? 'ar-EG' : 'en-US';
+  u.rate = .95;
+  speechSynthesis.speak(u);
+}
+
+function showPart(m, p, say) {
+  const ar = MODELS[m].parts[p], en = EN[m][p];
+  const n = lang === 'ar' ? ar.n : en[0];
+  const d = lang === 'ar' ? ar.d : en[1];
+  $('pname').textContent = n;
+  $('pdesc').textContent = d;
+  $('part').classList.add('show');
+  if (say) speak(n + '. ' + d, lang);
+}
+
+const hideIntro = () => { $('intro').classList.add('gone'); if (window.speechSynthesis) speechSynthesis.getVoices(); };
+const demo = () => { if (S.appeared) return; setTimeout(doSnap, 300); setTimeout(doFist, 1500); };
+
+$('go-cam').onclick = () => { hideIntro(); startCam(); };
+$('go-demo').onclick = () => { hideIntro(); demo(); };
+$('b-snap').onclick = doSnap;
+$('b-fist').onclick = doFist;
+$('b-open').onclick = doOpen;
+$('shot').onclick = () => S.shot = 1;
+$('lang').onclick = () => { lang = lang === 'ar' ? 'en' : 'ar'; applyLang(); };
+$('gear').onclick = () => $('settings').classList.toggle('show');
+$('pclose').onclick = () => $('part').classList.remove('show');
+$('q').onchange = e => { Q.auto = e.target.value === 'auto'; if (!Q.auto) Q.count = +e.target.value; };
+$('voice').onchange = e => { Q.voice = e.target.checked; if (!Q.voice && window.speechSynthesis) speechSynthesis.cancel(); };
+$('prev').onchange = e => $('cam').style.visibility = e.target.checked ? 'visible' : 'hidden';
+$('telemetry').onchange = e => { Q.telemetry = e.target.checked; $('cv-debug').classList.toggle('show', Q.telemetry); };
+
+const cvs = $('gl'); let dr = null;
+cvs.addEventListener('pointerdown', e => { dr = { x: e.clientX, y: e.clientY, m: 0 }; S.drag = true; cvs.setPointerCapture(e.pointerId); cvs.style.cursor = 'grabbing'; });
+cvs.addEventListener('pointermove', e => {
+  if (dr) {
+    const dx = e.clientX - dr.x, dy = e.clientY - dr.y;
+    dr.m += Math.abs(dx) + Math.abs(dy); dr.x = e.clientX; dr.y = e.clientY;
+    S.tyaw += dx * .008; S.tpitch = Math.max(-1.4, Math.min(1.4, S.tpitch + dy * .008));
+  } else if (!handRecent() && e.pointerType === 'mouse') {
+    S.hi = pickPart(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2);
+  }
+});
+cvs.addEventListener('pointerup', e => {
+  S.drag = false; cvs.style.cursor = 'grab';
+  if (dr && dr.m < 6 && S.appeared) {
+    const p = pickPart(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2);
+    if (p >= 0) { S.hi = p; showPart(cur, p, true); }
+  }
+  dr = null;
+});
+
+function uiTick() {
+  const s = STR[lang];
+  const st = !S.appeared ? 'hidden' : !S.formed ? 'scatter' : S.expT > .5 ? 'exploded' : 'formed';
+  $('gchip').textContent = GI[curG] + ' ' + s.g[curG];
+  $('schip').textContent = s.st[st];
+  document.querySelectorAll('#btns button').forEach((b, i) => b.classList.toggle('on', i === S.sel));
+  if (!S.appeared && $('intro').classList.contains('gone')) $('hint').style.display = 'block';
+  if (Q.telemetry) {
+    $('cv-debug').textContent =
+      `pinchD: ${TELEM.pinchD.toFixed(2)}\n` +
+      `snapD:  ${TELEM.snapD.toFixed(2)}\n` +
+      `fingers: ${TELEM.cnt}\n` +
+      `handSize: ${TELEM.handSize.toFixed(3)}\n` +
+      `gesture: ${curG}`;
+  }
+  requestAnimationFrame(uiTick);
+}
+$('hint').style.display = 'none';
+applyLang();
+uiTick();
+
+</script>
+</body>
+</html>

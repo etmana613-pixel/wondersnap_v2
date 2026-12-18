@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>WonderSnap v2 — Learn by touching the air</title>
+  <meta name="description" content="Hand-tracked 3D learning with 200,000 GPU particles. Vanilla JavaScript + WebGL2, no game engine.">
+  <meta name="theme-color" content="#05060d">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E✨%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <canvas id="gl"></canvas>
+  <video id="vid" playsinline muted></video>
+  <div id="cur"></div>
+  <noscript><p style="padding:30px">WonderSnap needs JavaScript and WebGL2.</p></noscript>
+
+  <header id="top">
+    <span class="logo">WonderSnap v2 ✨</span>
+    <nav id="btns"></nav>
+    <span class="sp"></span>
+    <button id="shot" class="ic" title="Screenshot">📸</button>
+    <button id="gear" class="ic" title="Settings">⚙️</button>
+    <button id="lang" class="ic">عربي</button>
+  </header>
+
+  <div id="chips">
+    <span id="gchip" class="chip"></span>
+    <span id="schip" class="chip"></span>
+  </div>
+  <div id="fps"></div>
+  <div id="hint" data-i="hint"></div>
+
+  <div id="actions">
+    <button id="b-snap" data-i="summon"></button>
+    <button id="b-fist" data-i="assemble"></button>
+    <button id="b-open" data-i="explode"></button>
+  </div>
+
+  <aside id="part">
+    <button id="pclose" class="ic">✕</button>
+    <h3 id="pname"></h3>
+    <p id="pdesc"></p>
+  </aside>
+
+  <aside id="settings">
+    <h4 data-i="settings"></h4>
+    <label>
+      <span data-i="quality"></span>
+      <select id="q">
+        <option value="auto">Auto</option>
+        <option value="60000">60K</option>
+        <option value="120000">120K</option>
+        <option value="200000">200K</option>
+      </select>
+    </label>
+    <label class="row"><input type="checkbox" id="voice" checked><span data-i="voice"></span></label>
+    <label class="row"><input type="checkbox" id="prev" checked><span data-i="preview"></span></label>
+    <label class="row"><input type="checkbox" id="telemetry"><span data-i="telemetry"></span></label>
+    <div id="cv-debug"></div>
+    <ul id="guide-body"></ul>
+  </aside>
+
+  <canvas id="cam" width="200" height="150"></canvas>
+  <div id="toast"></div>
+
+  <section id="intro">
+    <div class="card">
+      <h1>WonderSnap <span>v2</span></h1>
+      <p class="tag" data-i="tag"></p>
+      <p class="sub" data-i="sub"></p>
+      <div class="tech">
+        <i>WebGL2</i><i>Computer Vision</i><i>14 Models</i><i>200K particles</i><i>Vanilla JS</i><i>60 FPS</i>
+      </div>
+      <div class="cta">
+        <button id="go-cam" class="pri" data-i="cam"></button>
+        <button id="go-demo" data-i="demo"></button>
+      </div>
+      <p class="note" data-i="privacy"></p>
+    </div>
+  </section>
+
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/hands.js" crossorigin="anonymous"></script>
+  <script src="js/models.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/ui.js"></script>
+</body>
+</html>
